@@ -3,7 +3,7 @@
 #include <memory>
 
 #include "primitives.h"
-#include "../parsers/xyz-parser.h"
+#include "xyz-parser.h"
 
 
 // --------------------------------------------------------
@@ -225,7 +225,8 @@ double Tree::evaluateNode(
 {
 	if (!node)
 		throw std::runtime_error("Null node.");
-
+	
+	// found terminal node (var or const)
 	switch (node->primitive->type)
 	{
 	case NodeType::Const:
@@ -238,6 +239,9 @@ double Tree::evaluateNode(
 		break;
 	}
 
+	// default case: function node
+
+	// sum opprerators
 	if (node->primitive->type == NodeType::SUM_W ||
 		node->primitive->type == NodeType::SUM_Mo)
 	{
@@ -246,12 +250,12 @@ double Tree::evaluateNode(
 		if (node->children.size() != 1)
 			throw std::runtime_error("Sum primitive must have exactly one child.");
 
-		const std::string& neighborType =
+		const std::string& summingOverNeighborType =
 			node->primitive->type == NodeType::SUM_W ? "W" : "Mo";
 		double sum = 0.0;
 		for (const auto& neighbor : *neighbors)
 		{
-			if (neighbor.type == neighborType)
+			if (neighbor.type == summingOverNeighborType)
 				sum += evaluateNode(
 					node->children[0],
 					neighbor.distance,
@@ -260,9 +264,11 @@ double Tree::evaluateNode(
 					r_out
 				);
 		}
+		// we also multiply with the smoothing function!
 		return sum * smoothingFunction(r_in, r_out, r);
 	}
 
+	// all other function nodes
 	std::vector<double> childValues;
 	childValues.reserve(node->children.size());
 
@@ -279,15 +285,15 @@ std::string Tree::nodeTypeToString(NodeType type) const
 {
 	switch (type)
 	{
-	case NodeType::Add:   return "Add";
-	case NodeType::Sub:   return "Sub";
-	case NodeType::Mul:   return "Mul";
-	case NodeType::Div:   return "Div";
-	case NodeType::Var:   return "r";
-	case NodeType::Const: return "Const";
-	case NodeType::Pow:   return "Pow";
+	case NodeType::Add:   	return "Add";
+	case NodeType::Sub:   	return "Sub";
+	case NodeType::Mul:   	return "Mul";
+	case NodeType::Div:   	return "Div";
+	case NodeType::Var:   	return "r";
+	case NodeType::Const: 	return "Const";
+	case NodeType::Pow:   	return "Pow";
 	case NodeType::SUM_W:   return "SUM_W";
-	case NodeType::SUM_Mo:   return "SUM_Mo";
+	case NodeType::SUM_Mo: 	return "SUM_Mo";
 	}
 
 	return "Unknown";
@@ -366,17 +372,17 @@ void Tree::CollectNodes(
 // f(r) = (2r^2 - 3r_in^2 + r_out^2) * [(r_out^2 - r^2)^2] / (r_out^2 - r_in^2)^3
 double Tree::smoothingFunction(double r_in, double r_out, double r) const
 {
-		if (r <= r_in)
-			return 1.0;
-		if (r >= r_out)
-			return 0.0;
+	if (r <= r_in)
+		return 1.0;
+	if (r >= r_out)
+		return 0.0;
 
-		const double rSquared = r * r;
-		const double rInSquared = r_in * r_in;
-		const double rOutSquared = r_out * r_out;
-		const double rangeSquared = rOutSquared - rInSquared;
+	const double rSquared = r * r;
+	const double rInSquared = r_in * r_in;
+	const double rOutSquared = r_out * r_out;
+	const double rangeSquared = rOutSquared - rInSquared;
 
-		return (2 * rSquared - 3 * rInSquared + rOutSquared) *
-			std::pow(rOutSquared - rSquared, 2) /
-			std::pow(rangeSquared, 3);
+	return (2 * rSquared - 3 * rInSquared + rOutSquared) *
+		std::pow(rOutSquared - rSquared, 2) /
+		std::pow(rangeSquared, 3);
 }

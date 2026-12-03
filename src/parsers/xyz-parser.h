@@ -27,6 +27,7 @@ struct Atom
 {
     std::string type;
     Vec3 position;
+    Vec3 force;
     std::vector<Neighbor> neighbors;
 };
 
@@ -123,11 +124,10 @@ std::vector<Snapshot> XYZParser::parse(const std::string& filename)
             ss >> atom.position.x
                 >> atom.position.y
                 >> atom.position.z;
-
-            Vec3 force;     // read force (not used)
-            ss >> force.x
-                >> force.y
-                >> force.z;
+            
+            ss >> atom.force.x
+                >> atom.force.y
+                >> atom.force.z;
 
             int atomicNumber;   // Read atomic number (not used)
             ss >> atomicNumber; 
@@ -179,7 +179,7 @@ Vec3 XYZParser::parseLattice(const std::string& line)
             c = (0, 0, Lz)
 
     So we only need the diagonal values.
-        */
+    */
 
     return { a1, b2, c3 };
 }
@@ -263,12 +263,11 @@ void XYZParser::buildNeighborLists(Snapshot& snapshot)
                     std::round(dr.z / snapshot.box.z);
 
             // Distance
-            double distance =
-                std::sqrt(
-                    dr.x * dr.x +
-                    dr.y * dr.y +
-                    dr.z * dr.z
-                );
+            double distance = std::sqrt(
+                dr.x * dr.x +
+                dr.y * dr.y +
+                dr.z * dr.z
+            );
 
 
             // Cutoff

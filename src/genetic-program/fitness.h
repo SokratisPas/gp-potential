@@ -65,7 +65,7 @@ double fitnessFun_2elements(
 
 				for (const auto& atom : snapshot.atoms)
 				{
-					// use tree based on the atom type
+					// use tree based on the central atom type
 					const Tree* atomTree = nullptr;
 					if (atom.type == "W")
 						atomTree = &tree_W;
@@ -76,11 +76,11 @@ double fitnessFun_2elements(
 
 					for (const auto& neighbor : atom.neighbors)
 					{
-						double r = neighbor.distance;
+						double r_ij = neighbor.distance;
 						const std::vector<Neighbor>& neighbors = atom.neighbors;
 						
 						const double Vij = atomTree->evaluate(
-							r,
+							r_ij,
 							neighbors,
 							cutoffIn,
 							cutoffOut
