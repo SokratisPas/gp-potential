@@ -1031,6 +1031,7 @@ void GeneticProgram::performMigration()
         const int replaceIndex = individualIndices[static_cast<size_t>(i)];
         Individual incoming =
             DeserializeGlobalEntry(incomingEntries[static_cast<size_t>(i)]);
+            
         if (IsWithinMaxDepth(incoming) &&
             !HasNestedSum(incoming) &&
             !HasVarOutsideSum(incoming))

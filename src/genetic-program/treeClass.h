@@ -264,7 +264,7 @@ double Tree::evaluateNode(
 					r_out
 				);
 		}
-		// we also multiply with the smoothing function!
+		// we also multiply the total sum with the smoothing function!
 		return sum * smoothingFunction(r_in, r_out, r);
 	}
 
