@@ -54,6 +54,17 @@ public:
 		double r_in,
 		double r_out
 	) const;
+	struct EvaluationWithDerivatives
+	{
+		double value;
+		std::vector<double> neighborDistanceDerivatives;
+	};
+	EvaluationWithDerivatives evaluateWithDerivatives(
+		size_t rNeighborIndex,
+		const std::vector<Neighbor>& neighbors,
+		double r_in,
+		double r_out
+	) const;
 	std::string convertToStr() const;	// return the tree as a string representation
 	void convertToStrPart(const std::shared_ptr<Node>& node, std::string& out) const;	
 	std::shared_ptr<Node> CloneNode(const std::shared_ptr<Node>& node) const;
@@ -63,6 +74,13 @@ public:
 		const std::shared_ptr<Node>& node,
 		double r,
 		const std::vector<Neighbor>* neighbors,
+		double r_in,
+		double r_out
+	) const;
+	EvaluationWithDerivatives evaluateNodeWithDerivatives(
+		const std::shared_ptr<Node>& node,
+		size_t rNeighborIndex,
+		const std::vector<Neighbor>& neighbors,
 		double r_in,
 		double r_out
 	) const;
@@ -76,6 +94,7 @@ public:
 		std::vector<NodeLocation>& nodes
 	) const;	
 	double smoothingFunction(double r_in, double r_out, double r) const;
+	double smoothingFunctionDerivative(double r_in, double r_out, double r) const;
 };
 
 
@@ -167,6 +186,20 @@ double Tree::evaluate(
 ) const
 {
 	return evaluateNode(root, r, &neighbors, r_in, r_out);
+}
+
+// ==============================
+Tree::EvaluationWithDerivatives Tree::evaluateWithDerivatives(
+	size_t rNeighborIndex,
+	const std::vector<Neighbor>& neighbors,
+	double r_in,
+	double r_out
+) const
+{
+	if (rNeighborIndex >= neighbors.size())
+		throw std::out_of_range("Neighbor index is out of range.");
+
+	return evaluateNodeWithDerivatives(root, rNeighborIndex, neighbors, r_in, r_out);
 }
 
 // ==============================
@@ -281,6 +314,153 @@ double Tree::evaluateNode(
 }
 
 // ==============================
+Tree::EvaluationWithDerivatives Tree::evaluateNodeWithDerivatives(
+	const std::shared_ptr<Node>& node,
+	size_t rNeighborIndex,
+	const std::vector<Neighbor>& neighbors,
+	double r_in,
+	double r_out
+) const
+{
+	if (!node || !node->primitive)
+		throw std::runtime_error("Null node or primitive.");
+	if (rNeighborIndex >= neighbors.size())
+		throw std::out_of_range("Neighbor index is out of range.");
+
+	const std::size_t variableCount = neighbors.size();
+	const double r = neighbors[rNeighborIndex].distance;
+	auto makeZeroDerivatives = [variableCount]()
+	{
+		return std::vector<double>(variableCount, 0.0);
+	};
+
+	switch (node->primitive->type)
+	{
+	case NodeType::Const:
+		return { node->constant, makeZeroDerivatives() };
+	case NodeType::Var:
+	{
+		auto derivatives = makeZeroDerivatives();
+		derivatives[rNeighborIndex] = 1.0;
+		return { r, std::move(derivatives) };
+	}
+	default:
+		break;
+	}
+
+	if (node->primitive->type == NodeType::SUM_W ||
+		node->primitive->type == NodeType::SUM_Mo)
+	{
+		if (node->children.size() != 1)
+			throw std::runtime_error("Sum primitive must have exactly one child.");
+
+		const std::string& summingOverNeighborType =
+			node->primitive->type == NodeType::SUM_W ? "W" : "Mo";
+		double sum = 0.0;
+		auto derivatives = makeZeroDerivatives();
+		for (std::size_t i = 0; i < neighbors.size(); ++i)
+		{
+			if (neighbors[i].type != summingOverNeighborType)
+				continue;
+
+			const EvaluationWithDerivatives child =
+				evaluateNodeWithDerivatives(node->children[0], i, neighbors, r_in, r_out);
+			sum += child.value;
+			for (std::size_t j = 0; j < variableCount; ++j)
+				derivatives[j] += child.neighborDistanceDerivatives[j];
+		}
+
+		const double smoothing = smoothingFunction(r_in, r_out, r);
+		const double smoothingDerivative = smoothingFunctionDerivative(r_in, r_out, r);
+		for (double& derivative : derivatives)
+			derivative *= smoothing;
+		derivatives[rNeighborIndex] += sum * smoothingDerivative;
+		return { sum * smoothing, std::move(derivatives) };
+	}
+
+	if (node->children.size() != 2)
+		throw std::runtime_error("Arithmetic primitive must have exactly two children.");
+	const EvaluationWithDerivatives left =
+		evaluateNodeWithDerivatives(node->children[0], rNeighborIndex, neighbors, r_in, r_out);
+	const EvaluationWithDerivatives right =
+		evaluateNodeWithDerivatives(node->children[1], rNeighborIndex, neighbors, r_in, r_out);
+	auto derivatives = makeZeroDerivatives();
+	double value = 0.0;
+
+	switch (node->primitive->type)
+	{
+	case NodeType::Add:
+		value = left.value + right.value;
+		for (std::size_t i = 0; i < variableCount; ++i)
+			derivatives[i] = left.neighborDistanceDerivatives[i] + right.neighborDistanceDerivatives[i];
+		break;
+	case NodeType::Sub:
+		value = left.value - right.value;
+		for (std::size_t i = 0; i < variableCount; ++i)
+			derivatives[i] = left.neighborDistanceDerivatives[i] - right.neighborDistanceDerivatives[i];
+		break;
+	case NodeType::Mul:
+		value = left.value * right.value;
+		for (std::size_t i = 0; i < variableCount; ++i)
+			derivatives[i] =
+				left.neighborDistanceDerivatives[i] * right.value +
+				left.value * right.neighborDistanceDerivatives[i];
+		break;
+	case NodeType::Div:
+		if (std::abs(right.value) < 1e-6)
+			return { std::numeric_limits<double>::infinity(), makeZeroDerivatives() };
+		value = left.value / right.value;
+		for (std::size_t i = 0; i < variableCount; ++i)
+			derivatives[i] =
+				(left.neighborDistanceDerivatives[i] * right.value -
+					left.value * right.neighborDistanceDerivatives[i]) /
+				(right.value * right.value);
+		break;
+	case NodeType::Pow:
+		value = std::pow(left.value, right.value);
+		if (left.value > 0.0)
+		{
+			for (std::size_t i = 0; i < variableCount; ++i)
+				derivatives[i] =
+					value * (right.neighborDistanceDerivatives[i] * std::log(left.value) +
+						right.value * left.neighborDistanceDerivatives[i] / left.value);
+		}
+		else if (left.value < 0.0 &&
+			std::all_of(
+				right.neighborDistanceDerivatives.begin(),
+				right.neighborDistanceDerivatives.end(),
+				[](double derivative) { return derivative == 0.0; }) &&
+			std::trunc(right.value) == right.value)
+		{
+			const double baseDerivative = right.value * std::pow(left.value, right.value - 1.0);
+			for (std::size_t i = 0; i < variableCount; ++i)
+				derivatives[i] = baseDerivative * left.neighborDistanceDerivatives[i];
+		}
+		else if (left.value == 0.0 && right.value > 0.0 &&
+			std::all_of(
+				right.neighborDistanceDerivatives.begin(),
+				right.neighborDistanceDerivatives.end(),
+				[](double derivative) { return derivative == 0.0; }))
+		{
+			const double baseDerivative = right.value == 1.0
+				? 1.0
+				: (right.value > 1.0 ? 0.0 : std::numeric_limits<double>::infinity());
+			for (std::size_t i = 0; i < variableCount; ++i)
+				derivatives[i] = baseDerivative * left.neighborDistanceDerivatives[i];
+		}
+		else
+		{
+			std::fill(derivatives.begin(), derivatives.end(), std::numeric_limits<double>::quiet_NaN());
+		}
+		break;
+	default:
+		throw std::runtime_error("Unsupported primitive in derivative evaluation.");
+	}
+
+	return { value, std::move(derivatives) };
+}
+
+// ==============================
 std::string Tree::nodeTypeToString(NodeType type) const
 {
 	switch (type)
@@ -384,5 +564,20 @@ double Tree::smoothingFunction(double r_in, double r_out, double r) const
 
 	return (2 * rSquared - 3 * rInSquared + rOutSquared) *
 		std::pow(rOutSquared - rSquared, 2) /
+		std::pow(rangeSquared, 3);
+}
+
+// ==============================
+double Tree::smoothingFunctionDerivative(double r_in, double r_out, double r) const
+{
+	if (r <= r_in || r >= r_out)
+		return 0.0;
+
+	const double rSquared = r * r;
+	const double rInSquared = r_in * r_in;
+	const double rOutSquared = r_out * r_out;
+	const double rangeSquared = rOutSquared - rInSquared;
+
+	return 12.0 * r * (rOutSquared - rSquared) * (rInSquared - rSquared) /
 		std::pow(rangeSquared, 3);
 }

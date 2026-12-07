@@ -7,6 +7,7 @@
 #include <vector>
 #include <stdexcept>
 #include <algorithm>
+#include <cstddef>
 
 struct Vec3
 {
@@ -20,6 +21,8 @@ struct Neighbor
 {
     std::string type;
     double distance;
+    Vec3 displacement;
+    std::size_t atomIndex;
 };
 
 // =============================================================
@@ -279,6 +282,8 @@ void XYZParser::buildNeighborLists(Snapshot& snapshot)
                     snapshot.atoms[j].type;
 
                 neighbor.distance = distance;
+                neighbor.displacement = dr;
+                neighbor.atomIndex = static_cast<std::size_t>(j);
 
                 snapshot.atoms[i].neighbors.push_back(neighbor);
             }

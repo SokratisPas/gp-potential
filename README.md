@@ -87,6 +87,8 @@ The solver parameters are defined in [input.txt](input.txt). The settings includ
 | ngens_to_migration | number of generations to perform migration |
 | n_migrants | number of individuals each island sends to the next island during migration |
 | NgensToUpd_LHOF | number of generations between local HoF file updates |
+| energyLossWeight | weight applied to the energy loss in the fitness objective (default: 1.0) |
+| forceLossWeight | weight applied to the force loss in the fitness objective (default: 0.1) |
 | data_path |  data path |
 | output_dir | output directory (already included) |
 

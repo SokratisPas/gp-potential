@@ -59,7 +59,9 @@ public:
             std::optional<int> dataSample,
             std::mt19937& rng,
             int rank,
-            double sizePenaltyFactor
+            double sizePenaltyFactor,
+            double energyLossWeight,
+            double forceLossWeight
         )> fitnessFunction,
         int rank,
         int numTasks,
@@ -70,6 +72,8 @@ public:
         int Nmigrants,
         int NgensToUpd_LHOF,
         double sizePenaltyFactor,
+        double energyLossWeight,
+        double forceLossWeight,
         const std::filesystem::path& outputDir = "output"
     )
         :
@@ -94,6 +98,8 @@ public:
         Nmigrants(Nmigrants),
         NgensToUpd_LHOF(NgensToUpd_LHOF),
         sizePenaltyFactor(sizePenaltyFactor),
+        energyLossWeight(energyLossWeight),
+        forceLossWeight(forceLossWeight),
         outputDirectory(outputDir),
         rng(std::random_device{}())   // initialize rng in constructor
         {
@@ -121,6 +127,8 @@ private:
     int Nmigrants;
     int NgensToUpd_LHOF;
     double sizePenaltyFactor;    
+    double energyLossWeight;
+    double forceLossWeight;
     std::filesystem::path outputDirectory;
     std::mt19937 rng;       // each GeneticProgram has unique rng
     const int maxDepth = 17;    // Koza (1992)
@@ -149,7 +157,9 @@ private:
         std::optional<int> dataSample,
         std::mt19937& rng,
         int rank,
-        double sizePenaltyFactor
+        double sizePenaltyFactor,
+        double energyLossWeight,
+        double forceLossWeight
     )> fitnessFunction;
     
     template <typename IntType>
@@ -570,7 +580,9 @@ void GeneticProgram::EvaluateIndividual(Individual& individual)
         NdataSample,
         rng,
         rank,
-        sizePenaltyFactor
+        sizePenaltyFactor,
+        energyLossWeight,
+        forceLossWeight
     );
     individual.evaluated = true;
 }

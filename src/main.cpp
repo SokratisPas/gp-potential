@@ -104,6 +104,8 @@ int main(int argc, char *argv[])
         config.Nmigrants,
         config.NgensToUpd_LHOF,
         config.sizePenaltyFactor,
+        config.energyLossWeight,
+        config.forceLossWeight,
         config.outputDir
     );
 

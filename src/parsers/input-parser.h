@@ -29,6 +29,8 @@ struct GPConfig {
     int Nmigrants = 2;
     int NgensToUpd_LHOF = 20;
     double sizePenaltyFactor = 0.025;
+    double energyLossWeight = 0.5;
+    double forceLossWeight = 0.5;
     std::string dataPath = "src/data/W-Mo/trainset.xyz";
     std::filesystem::path outputDir = "run/output";
 };
@@ -133,7 +135,16 @@ GPConfig loadConfig(const std::filesystem::path& configPath)
     config.Nmigrants = parseInt(values, "n_migrants");
     config.NgensToUpd_LHOF = parseInt(values, "NgensToUpd_LHOF");
     config.sizePenaltyFactor = parseDouble(values, "sizePenaltyFactor");
+    if (values.count("energyLossWeight") != 0)
+        config.energyLossWeight = parseDouble(values, "energyLossWeight");
+    if (values.count("forceLossWeight") != 0)
+        config.forceLossWeight = parseDouble(values, "forceLossWeight");
     config.dataPath = requireValue(values, "data_path");
+
+    if (!std::isfinite(config.energyLossWeight) || config.energyLossWeight < 0.0)
+        throw std::runtime_error("energyLossWeight must be finite and nonnegative.");
+    if (!std::isfinite(config.forceLossWeight) || config.forceLossWeight < 0.0)
+        throw std::runtime_error("forceLossWeight must be finite and nonnegative.");
 
     if (!std::isfinite(config.cutoffIn) ||
         !std::isfinite(config.cutoffOut) ||

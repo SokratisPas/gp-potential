@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <random>
@@ -24,11 +26,17 @@ double fitnessFun_2elements(
 	std::optional<int> dataSample,
 	std::mt19937& rng,
 	int rank,
-	double sizePenaltyFactor
+	double sizePenaltyFactor,
+	double energyLossWeight,
+	double forceLossWeight
 )
 {
 	if (data.empty() || (dataSample && *dataSample <= 0))
 		throw std::runtime_error("Error: No data provided or invalid data sample size.");
+	if (!std::isfinite(energyLossWeight) || energyLossWeight < 0.0)
+		throw std::runtime_error("Energy loss weight must be finite and nonnegative.");
+	if (!std::isfinite(forceLossWeight) || forceLossWeight < 0.0)
+		throw std::runtime_error("Force loss weight must be finite and nonnegative.");
 
 	// (to remember: std::optional overloads the * operator, it's not a pointer)
 	const std::size_t sampleCount = dataSample
@@ -41,10 +49,11 @@ double fitnessFun_2elements(
 	snapshotIndices.resize(sampleCount);
 
 	double energyLossTotal = 0.0;
+	double forceLossTotal = 0.0;
 	std::exception_ptr evaluationError;
 
 	// parallel region with openMP
-	#pragma omp parallel reduction(+: energyLossTotal) shared(evaluationError)
+	#pragma omp parallel reduction(+: energyLossTotal, forceLossTotal) shared(evaluationError)
 	{
 		#pragma omp for schedule(dynamic)
 		for (std::size_t snapshotIndex = 0; snapshotIndex < snapshotIndices.size(); ++snapshotIndex)
@@ -62,9 +71,11 @@ double fitnessFun_2elements(
 					continue;
 
 				double EsnapshotTotal = 0.0;
+				std::vector<Vec3> predictedForces(snapshot.atoms.size());
 
-				for (const auto& atom : snapshot.atoms)
+				for (std::size_t atomIndex = 0; atomIndex < snapshot.atoms.size(); ++atomIndex)
 				{
+					const auto& atom = snapshot.atoms[atomIndex];
 					// use tree based on the central atom type
 					const Tree* atomTree = nullptr;
 					if (atom.type == "W")
@@ -74,19 +85,37 @@ double fitnessFun_2elements(
 					else
 						throw std::runtime_error("Unsupported atom type: " + atom.type);
 
-					for (const auto& neighbor : atom.neighbors)
+					std::vector<double> atomRadialDerivatives(atom.neighbors.size(), 0.0);
+					for (std::size_t neighborIndex = 0; neighborIndex < atom.neighbors.size(); ++neighborIndex)
 					{
-						double r_ij = neighbor.distance;
-						const std::vector<Neighbor>& neighbors = atom.neighbors;
-						
-						const double Vij = atomTree->evaluate(
-							r_ij,
-							neighbors,
+						const Tree::EvaluationWithDerivatives evaluation =
+							atomTree->evaluateWithDerivatives(
+							neighborIndex,
+							atom.neighbors,
 							cutoffIn,
 							cutoffOut
 						);
 
-						EsnapshotTotal += Vij;
+						EsnapshotTotal += evaluation.value;
+						for (std::size_t i = 0; i < atomRadialDerivatives.size(); ++i)
+							atomRadialDerivatives[i] += evaluation.neighborDistanceDerivatives[i];
+					}
+
+					for (std::size_t i = 0; i < atom.neighbors.size(); ++i)
+					{
+						const Neighbor& neighbor = atom.neighbors[i];
+						if (neighbor.atomIndex >= predictedForces.size())
+							throw std::runtime_error("Neighbor atom index is out of range.");
+						if (neighbor.distance <= 0.0)
+							throw std::runtime_error("Cannot calculate force for zero-distance atoms.");
+
+						const double radialForceScale = atomRadialDerivatives[i] / neighbor.distance;
+						predictedForces[atomIndex].x += radialForceScale * neighbor.displacement.x;
+						predictedForces[atomIndex].y += radialForceScale * neighbor.displacement.y;
+						predictedForces[atomIndex].z += radialForceScale * neighbor.displacement.z;
+						predictedForces[neighbor.atomIndex].x -= radialForceScale * neighbor.displacement.x;
+						predictedForces[neighbor.atomIndex].y -= radialForceScale * neighbor.displacement.y;
+						predictedForces[neighbor.atomIndex].z -= radialForceScale * neighbor.displacement.z;
 					}
 				}
 
@@ -98,6 +127,19 @@ double fitnessFun_2elements(
 				energyLossTotal +=
 					((EsnapshotTotal - snapshot.energy) / static_cast<double>(snapshot.numberOfAtoms)) *
 					((EsnapshotTotal - snapshot.energy) / static_cast<double>(snapshot.numberOfAtoms));
+
+				double snapshotForceLoss = 0.0;
+				for (std::size_t i = 0; i < snapshot.atoms.size(); ++i)
+				{
+					const double dx = predictedForces[i].x - snapshot.atoms[i].force.x;
+					const double dy = predictedForces[i].y - snapshot.atoms[i].force.y;
+					const double dz = predictedForces[i].z - snapshot.atoms[i].force.z;
+					snapshotForceLoss += dx * dx + dy * dy + dz * dz;
+				}
+				snapshotForceLoss /= 3.0 * static_cast<double>(snapshot.atoms.size());
+				if (!std::isfinite(snapshotForceLoss))
+					snapshotForceLoss = std::numeric_limits<double>::infinity();
+				forceLossTotal += snapshotForceLoss;
 			}
 			catch (...)
 			{
@@ -120,8 +162,12 @@ double fitnessFun_2elements(
 	// each island has different size penalty	
 	double sizePenalty = totalSize * sizePenaltyFactor * (rank + 1);	
 
-	// Fitness = MSE = sum[(DE ^2) / Nsnapshot] / NsampleTotal
-	double fitnessTotal = energyLossTotal / static_cast<double>(sampleCount);
+	// Average the weighted per-snapshot energy and force MSE terms.
+	const double weightedEnergyLoss = energyLossWeight * energyLossTotal;
+	const double weightedForceLoss = forceLossWeight * forceLossTotal;
+
+	double fitnessTotal =
+		(weightedEnergyLoss + weightedForceLoss) / static_cast<double>(sampleCount);
 
 	return fitnessTotal + sizePenalty;
 }
