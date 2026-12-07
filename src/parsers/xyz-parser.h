@@ -49,7 +49,12 @@ struct Snapshot
 class XYZParser
 {
 public:
-    
+    struct Variances
+    {
+        double energyVariance;
+        double forceVariance;
+    };
+
     explicit XYZParser(double cutoffOut)
         : cutoffOut(cutoffOut)
     {
@@ -57,6 +62,8 @@ public:
 
     // vector of snapshots
     std::vector<Snapshot> parse(const std::string& filename);  
+    // Population variance of snapshot energies and pooled Cartesian force components.
+    Variances calculateVariances(const std::vector<Snapshot>& snapshots) const;
 
 private:
 
@@ -145,6 +152,55 @@ std::vector<Snapshot> XYZParser::parse(const std::string& filename)
     }
 
     return snapshots;
+}
+
+// ------------------------------------------------
+XYZParser::Variances XYZParser::calculateVariances(
+    const std::vector<Snapshot>& snapshots
+) const
+{
+    if (snapshots.empty())
+        throw std::invalid_argument("Cannot calculate variance for an empty dataset.");
+
+    struct RunningVariance
+    {
+        std::size_t count = 0;
+        double mean = 0.0;
+        double sumSquaredDeviations = 0.0;
+
+        void add(double value)
+        {
+            if (!std::isfinite(value))
+                throw std::invalid_argument("Cannot calculate variance from non-finite data.");
+
+            ++count;
+            const double delta = value - mean;
+            mean += delta / static_cast<double>(count);
+            sumSquaredDeviations += delta * (value - mean);
+        }
+    };
+
+    RunningVariance energies;
+    RunningVariance forceComponents;
+
+    for (const Snapshot& snapshot : snapshots)
+    {
+        energies.add(snapshot.energy);
+        for (const Atom& atom : snapshot.atoms)
+        {
+            forceComponents.add(atom.force.x);
+            forceComponents.add(atom.force.y);
+            forceComponents.add(atom.force.z);
+        }
+    }
+
+    if (forceComponents.count == 0)
+        throw std::invalid_argument("Cannot calculate force variance without atom forces.");
+
+    return {
+        energies.sumSquaredDeviations / static_cast<double>(energies.count),
+        forceComponents.sumSquaredDeviations / static_cast<double>(forceComponents.count)
+    };
 }
 
 // ------------------------------------------------

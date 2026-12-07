@@ -49,6 +49,7 @@ public:
         double cutoffIn,
         double cutoffOut,
         const std::vector<Snapshot>& data,
+        XYZParser::Variances variances,
         std::optional<int> NdataSample,
         std::function<double(
             const Tree& tree_W,
@@ -61,7 +62,9 @@ public:
             int rank,
             double sizePenaltyFactor,
             double energyLossWeight,
-            double forceLossWeight
+            double forceLossWeight,
+            const double energyVariance,
+            const double forceVariance
         )> fitnessFunction,
         int rank,
         int numTasks,
@@ -87,6 +90,7 @@ public:
         cutoffIn(cutoffIn),
         cutoffOut(cutoffOut),
         data(data),
+        variances(variances),
         NdataSample(NdataSample),
         fitnessFunction(fitnessFunction),
         rank(rank),
@@ -118,6 +122,7 @@ private:
     double cutoffIn;
     double cutoffOut;
     const std::vector<Snapshot>& data;
+    XYZParser::Variances variances;
     int rank;   // ID of each process
     int numTasks;           // total number of MPI ranks
     GlobalHOF* globalHof;   // shared global HOF container
@@ -159,7 +164,9 @@ private:
         int rank,
         double sizePenaltyFactor,
         double energyLossWeight,
-        double forceLossWeight
+        double forceLossWeight,
+        const double energyVariance,
+        const double forceVariance
     )> fitnessFunction;
     
     template <typename IntType>
@@ -582,7 +589,9 @@ void GeneticProgram::EvaluateIndividual(Individual& individual)
         rank,
         sizePenaltyFactor,
         energyLossWeight,
-        forceLossWeight
+        forceLossWeight,
+        variances.energyVariance,
+        variances.forceVariance
     );
     individual.evaluated = true;
 }

@@ -7,7 +7,7 @@
 pop_size = 30
 
 #generations
-gens = 20
+gens = 5
 
 #energy weight
 energyLossWeight = 0.6
@@ -32,16 +32,16 @@ const_min = -10.0
 const_max = 10.0
 
 #number of snapshots to evaluate fitness, or ALL 
-ndata_sample = 100
+ndata_sample = ALL
 
 #number of final .xyz snapshots to use, or ALL 
-last_n_data = 100
+last_n_data = ALL
 
 #cutoff radius out (Angstrom)
-cutoffOut = 5.0
+cutoffOut = 5.5
 
 #cutoff radius in (Angstrom)
-cutoffIn = 3.0
+cutoffIn = 4.5
 
 #Number of individuals each island sends to globalHoF
 n_local_inds = 2

@@ -28,7 +28,9 @@ double fitnessFun_2elements(
 	int rank,
 	double sizePenaltyFactor,
 	double energyLossWeight,
-	double forceLossWeight
+	double forceLossWeight,
+	const double energyVariance,
+	const double forceVariance
 )
 {
 	if (data.empty() || (dataSample && *dataSample <= 0))
@@ -37,6 +39,10 @@ double fitnessFun_2elements(
 		throw std::runtime_error("Energy loss weight must be finite and nonnegative.");
 	if (!std::isfinite(forceLossWeight) || forceLossWeight < 0.0)
 		throw std::runtime_error("Force loss weight must be finite and nonnegative.");
+	if (!std::isfinite(energyVariance) || energyVariance <= 0.0)
+		throw std::runtime_error("Energy variance must be finite and greater than zero.");
+	if (!std::isfinite(forceVariance) || forceVariance <= 0.0)
+		throw std::runtime_error("Force variance must be finite and greater than zero.");
 
 	// (to remember: std::optional overloads the * operator, it's not a pointer)
 	const std::size_t sampleCount = dataSample
@@ -168,11 +174,14 @@ double fitnessFun_2elements(
 	// each island has different size penalty	
 	double sizePenalty = totalSize * sizePenaltyFactor * (rank + 1);
 	
-	const double weightedEnergyLoss = energyLossWeight * energyLossTotal;
-	const double weightedForceLoss = forceLossWeight * forceLossTotal;
+	const double weightedNormalized_EnergyLoss =
+		energyLossWeight * (energyLossTotal / energyVariance);
+	const double weightedNormalized_ForceLoss =
+		forceLossWeight * (forceLossTotal / forceVariance);
 
 	double fitnessTotal =
-		((weightedEnergyLoss + weightedForceLoss) / static_cast<double>(sampleCount))
+		((weightedNormalized_EnergyLoss + weightedNormalized_ForceLoss) 
+		/ static_cast<double>(sampleCount))
 		+ sizePenalty;
 
 	return fitnessTotal;

@@ -65,6 +65,10 @@ int main(int argc, char *argv[])
     {
         training_data = std::move(W_Mo_data);
     }
+    const XYZParser::Variances variances =
+        W_Mo_parser.calculateVariances(training_data);
+    std::cout << "Energy variance: " << variances.energyVariance << "\n"
+              << "Force variance: " << variances.forceVariance << "\n";
 
     GlobalHOF globalHof;
 
@@ -93,6 +97,7 @@ int main(int argc, char *argv[])
         config.cutoffIn,
         config.cutoffOut,
         training_data,
+        variances,
         config.NdataSample,
         fitnessFun_2elements,
         rank,
