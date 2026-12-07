@@ -39,6 +39,15 @@ class Tree {
 public:
 	std::shared_ptr<Node> root;
 	
+	struct EvaluationWithDerivatives
+	{
+		// energy of the snapshot of a given individual
+		double energyValue;
+
+		// derivative of energy with respect to neighbors[i].distance
+		std::vector<double> neighborDistanceDerivatives;
+	};
+
 	// we need == and != check explanation in Node
 	bool operator==(const Tree& other) const;
 	bool operator!=(const Tree& other) const;
@@ -54,11 +63,6 @@ public:
 		double r_in,
 		double r_out
 	) const;
-	struct EvaluationWithDerivatives
-	{
-		double value;
-		std::vector<double> neighborDistanceDerivatives;
-	};
 	EvaluationWithDerivatives evaluateWithDerivatives(
 		size_t rNeighborIndex,
 		const std::vector<Neighbor>& neighbors,
@@ -69,7 +73,7 @@ public:
 	void convertToStrPart(const std::shared_ptr<Node>& node, std::string& out) const;	
 	std::shared_ptr<Node> CloneNode(const std::shared_ptr<Node>& node) const;
 
-	private:
+private:
 	double evaluateNode(
 		const std::shared_ptr<Node>& node,
 		double r,
@@ -295,10 +299,9 @@ double Tree::evaluateNode(
 					neighbors,
 					r_in,
 					r_out
-				);
+				) * smoothingFunction(r_in, r_out, neighbor.distance);
 		}
-		// we also multiply the total sum with the smoothing function!
-		return sum * smoothingFunction(r_in, r_out, r);
+		return sum;
 	}
 
 	// all other function nodes
@@ -348,6 +351,7 @@ Tree::EvaluationWithDerivatives Tree::evaluateNodeWithDerivatives(
 		break;
 	}
 
+	// SUM case
 	if (node->primitive->type == NodeType::SUM_W ||
 		node->primitive->type == NodeType::SUM_Mo)
 	{
@@ -365,19 +369,20 @@ Tree::EvaluationWithDerivatives Tree::evaluateNodeWithDerivatives(
 
 			const EvaluationWithDerivatives child =
 				evaluateNodeWithDerivatives(node->children[0], i, neighbors, r_in, r_out);
-			sum += child.value;
+			const double smoothing =
+				smoothingFunction(r_in, r_out, neighbors[i].distance);
+			const double smoothingDerivative =
+				smoothingFunctionDerivative(r_in, r_out, neighbors[i].distance);
+			sum += child.energyValue * smoothing;		// apply smoothing function!!
 			for (std::size_t j = 0; j < variableCount; ++j)
-				derivatives[j] += child.neighborDistanceDerivatives[j];
+				derivatives[j] += child.neighborDistanceDerivatives[j] * smoothing;
+			derivatives[i] += child.energyValue * smoothingDerivative;
 		}
 
-		const double smoothing = smoothingFunction(r_in, r_out, r);
-		const double smoothingDerivative = smoothingFunctionDerivative(r_in, r_out, r);
-		for (double& derivative : derivatives)
-			derivative *= smoothing;
-		derivatives[rNeighborIndex] += sum * smoothingDerivative;
-		return { sum * smoothing, std::move(derivatives) };
+		return { sum, std::move(derivatives) };
 	}
 
+	// other nodes case
 	if (node->children.size() != 2)
 		throw std::runtime_error("Arithmetic primitive must have exactly two children.");
 	const EvaluationWithDerivatives left =
@@ -390,61 +395,66 @@ Tree::EvaluationWithDerivatives Tree::evaluateNodeWithDerivatives(
 	switch (node->primitive->type)
 	{
 	case NodeType::Add:
-		value = left.value + right.value;
+		value = left.energyValue + right.energyValue;
 		for (std::size_t i = 0; i < variableCount; ++i)
 			derivatives[i] = left.neighborDistanceDerivatives[i] + right.neighborDistanceDerivatives[i];
 		break;
 	case NodeType::Sub:
-		value = left.value - right.value;
+		value = left.energyValue - right.energyValue;
 		for (std::size_t i = 0; i < variableCount; ++i)
 			derivatives[i] = left.neighborDistanceDerivatives[i] - right.neighborDistanceDerivatives[i];
 		break;
 	case NodeType::Mul:
-		value = left.value * right.value;
+		value = left.energyValue * right.energyValue;
 		for (std::size_t i = 0; i < variableCount; ++i)
 			derivatives[i] =
-				left.neighborDistanceDerivatives[i] * right.value +
-				left.value * right.neighborDistanceDerivatives[i];
+				left.neighborDistanceDerivatives[i] * right.energyValue +
+				left.energyValue * right.neighborDistanceDerivatives[i];
 		break;
 	case NodeType::Div:
-		if (std::abs(right.value) < 1e-6)
+		if (std::abs(right.energyValue) < 1e-6)
 			return { std::numeric_limits<double>::infinity(), makeZeroDerivatives() };
-		value = left.value / right.value;
+		value = left.energyValue / right.energyValue;
 		for (std::size_t i = 0; i < variableCount; ++i)
+		{
 			derivatives[i] =
-				(left.neighborDistanceDerivatives[i] * right.value -
-					left.value * right.neighborDistanceDerivatives[i]) /
-				(right.value * right.value);
+				(left.neighborDistanceDerivatives[i] * right.energyValue -
+					left.energyValue * right.neighborDistanceDerivatives[i]) /
+				(right.energyValue * right.energyValue);
+		}
 		break;
 	case NodeType::Pow:
-		value = std::pow(left.value, right.value);
-		if (left.value > 0.0)
+		value = std::pow(left.energyValue, right.energyValue);
+		if (left.energyValue > 0.0)
 		{
 			for (std::size_t i = 0; i < variableCount; ++i)
+			{
 				derivatives[i] =
-					value * (right.neighborDistanceDerivatives[i] * std::log(left.value) +
-						right.value * left.neighborDistanceDerivatives[i] / left.value);
+					value * (right.neighborDistanceDerivatives[i] * std::log(left.energyValue) +
+						right.energyValue * left.neighborDistanceDerivatives[i] / left.energyValue);
+			}
 		}
-		else if (left.value < 0.0 &&
+		else if (left.energyValue < 0.0 &&
 			std::all_of(
 				right.neighborDistanceDerivatives.begin(),
 				right.neighborDistanceDerivatives.end(),
 				[](double derivative) { return derivative == 0.0; }) &&
-			std::trunc(right.value) == right.value)
+			std::trunc(right.energyValue) == right.energyValue)
 		{
-			const double baseDerivative = right.value * std::pow(left.value, right.value - 1.0);
+			const double baseDerivative =
+				right.energyValue * std::pow(left.energyValue, right.energyValue - 1.0);
 			for (std::size_t i = 0; i < variableCount; ++i)
 				derivatives[i] = baseDerivative * left.neighborDistanceDerivatives[i];
 		}
-		else if (left.value == 0.0 && right.value > 0.0 &&
+		else if (left.energyValue == 0.0 && right.energyValue > 0.0 &&
 			std::all_of(
 				right.neighborDistanceDerivatives.begin(),
 				right.neighborDistanceDerivatives.end(),
 				[](double derivative) { return derivative == 0.0; }))
 		{
-			const double baseDerivative = right.value == 1.0
+			const double baseDerivative = right.energyValue == 1.0
 				? 1.0
-				: (right.value > 1.0 ? 0.0 : std::numeric_limits<double>::infinity());
+				: (right.energyValue > 1.0 ? 0.0 : std::numeric_limits<double>::infinity());
 			for (std::size_t i = 0; i < variableCount; ++i)
 				derivatives[i] = baseDerivative * left.neighborDistanceDerivatives[i];
 		}

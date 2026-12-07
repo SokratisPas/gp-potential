@@ -44,6 +44,8 @@ double fitnessFun_2elements(
 		: data.size();
 	std::vector<std::size_t> snapshotIndices(data.size());
 	std::iota(snapshotIndices.begin(), snapshotIndices.end(), 0);
+
+	// decide how many snapshots to sample
 	if (dataSample)
 		std::shuffle(snapshotIndices.begin(), snapshotIndices.end(), rng);
 	snapshotIndices.resize(sampleCount);
@@ -94,9 +96,9 @@ double fitnessFun_2elements(
 							atom.neighbors,
 							cutoffIn,
 							cutoffOut
-						);
+							);
 
-						EsnapshotTotal += evaluation.value;
+						EsnapshotTotal += evaluation.energyValue;
 						for (std::size_t i = 0; i < atomRadialDerivatives.size(); ++i)
 							atomRadialDerivatives[i] += evaluation.neighborDistanceDerivatives[i];
 					}
@@ -124,10 +126,14 @@ double fitnessFun_2elements(
 				// - in the dataset we have the total energy of the snapshot
 				//   so we also calculate the total energy as a "sum of all the energy of each atom"
 				// - we calc an EAM type energy so each not a sum excactly like a pair potential
+				// Energy loss = SUM{[(E_snapshot - E_target) / Natoms_snap]^2} / N_snapshots
 				energyLossTotal +=
-					((EsnapshotTotal - snapshot.energy) / static_cast<double>(snapshot.numberOfAtoms)) *
+					((EsnapshotTotal - snapshot.energy) / static_cast<double>(snapshot.numberOfAtoms))*
 					((EsnapshotTotal - snapshot.energy) / static_cast<double>(snapshot.numberOfAtoms));
 
+				// force loss 
+				// we also divide by Natoms (same reasons)
+				// Force loss = SUM{Sum_xyz(f_i - f_itarget)^2 ) / (3 * Natoms_snap)} / N_snapshots
 				double snapshotForceLoss = 0.0;
 				for (std::size_t i = 0; i < snapshot.atoms.size(); ++i)
 				{
@@ -160,14 +166,14 @@ double fitnessFun_2elements(
 	const int totalSize = tree_W.Size() + tree_Mo.Size();
 
 	// each island has different size penalty	
-	double sizePenalty = totalSize * sizePenaltyFactor * (rank + 1);	
-
-	// Average the weighted per-snapshot energy and force MSE terms.
+	double sizePenalty = totalSize * sizePenaltyFactor * (rank + 1);
+	
 	const double weightedEnergyLoss = energyLossWeight * energyLossTotal;
 	const double weightedForceLoss = forceLossWeight * forceLossTotal;
 
 	double fitnessTotal =
-		(weightedEnergyLoss + weightedForceLoss) / static_cast<double>(sampleCount);
+		((weightedEnergyLoss + weightedForceLoss) / static_cast<double>(sampleCount))
+		+ sizePenalty;
 
-	return fitnessTotal + sizePenalty;
+	return fitnessTotal;
 }
