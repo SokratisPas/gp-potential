@@ -4,16 +4,19 @@
 # =============================================================================
 #
 #population size, each process has its own island of pop_size individuals
-pop_size = 30
+pop_size = 3
 
 #generations
 gens = 5
 
 #energy weight
-energyLossWeight = 0.6
+energyLossWeight = 0.2
 
 #force weight 
-forceLossWeight = 0.4
+forceLossWeight = 1.0
+
+#Size penalty weight (each island has different penalty)
+sizePenaltyFactor = 0.1
 
 #initial depth of trees
 initial_ind_max_depth = 5
@@ -32,10 +35,10 @@ const_min = -10.0
 const_max = 10.0
 
 #number of snapshots to evaluate fitness, or ALL 
-ndata_sample = ALL
+ndata_sample = 500
 
 #number of final .xyz snapshots to use, or ALL 
-last_n_data = ALL
+last_n_data = 500
 
 #cutoff radius out (Angstrom)
 cutoffOut = 5.5
@@ -58,11 +61,8 @@ n_migrants = 2
 #Generations to update local HoF
 NgensToUpd_LHOF = 10
 
-#Size penalty factor (each island has different penalty)
-sizePenaltyFactor = 0.001
-
 #data path
-data_path = src/data/W-Mo/trainset.xyz
+data_path = src/data/W-Mo/trainset_reduced.xyz
 
 #ouput directory in gp-potential/output
 output_dir = output

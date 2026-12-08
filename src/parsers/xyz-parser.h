@@ -62,7 +62,7 @@ public:
 
     // vector of snapshots
     std::vector<Snapshot> parse(const std::string& filename);  
-    // Population variance of snapshot energies and pooled Cartesian force components.
+    // variance of per-atom snapshot energies and forces.
     Variances calculateVariances(const std::vector<Snapshot>& snapshots) const;
 
 private:
@@ -185,7 +185,10 @@ XYZParser::Variances XYZParser::calculateVariances(
 
     for (const Snapshot& snapshot : snapshots)
     {
-        energies.add(snapshot.energy);
+        if (snapshot.numberOfAtoms <= 0)
+            throw std::invalid_argument("Cannot calculate energy variance for a snapshot with no atoms.");
+
+        energies.add(snapshot.energy / static_cast<double>(snapshot.numberOfAtoms));
         for (const Atom& atom : snapshot.atoms)
         {
             forceComponents.add(atom.force.x);

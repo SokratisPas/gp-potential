@@ -67,8 +67,6 @@ int main(int argc, char *argv[])
     }
     const XYZParser::Variances variances =
         W_Mo_parser.calculateVariances(training_data);
-    std::cout << "Energy variance: " << variances.energyVariance << "\n"
-              << "Force variance: " << variances.forceVariance << "\n";
 
     GlobalHOF globalHof;
 
