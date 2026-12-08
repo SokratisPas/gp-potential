@@ -51,7 +51,7 @@ public:
         const std::vector<Snapshot>& data,
         XYZParser::Variances variances,
         std::optional<int> NdataSample,
-        std::function<double(
+        std::function<FitnessResult(
             const Tree& tree_W,
             const Tree& tree_Mo,
             double cutoffIn,
@@ -60,7 +60,7 @@ public:
             std::optional<int> dataSample,
             std::mt19937& rng,
             int rank,
-            double sizePenaltyFactor,
+            double sizePenaltyWeight,
             double energyLossWeight,
             double forceLossWeight,
             const double energyVariance,
@@ -74,7 +74,7 @@ public:
         int NgensToMigration,
         int Nmigrants,
         int NgensToUpd_LHOF,
-        double sizePenaltyFactor,
+        double sizePenaltyWeight,
         double energyLossWeight,
         double forceLossWeight,
         const std::filesystem::path& outputDir = "output"
@@ -101,7 +101,7 @@ public:
         NgensToMigration(NgensToMigration),
         Nmigrants(Nmigrants),
         NgensToUpd_LHOF(NgensToUpd_LHOF),
-        sizePenaltyFactor(sizePenaltyFactor),
+        sizePenaltyWeight(sizePenaltyWeight),
         energyLossWeight(energyLossWeight),
         forceLossWeight(forceLossWeight),
         outputDirectory(outputDir),
@@ -131,7 +131,7 @@ private:
     int NgensToMigration;
     int Nmigrants;
     int NgensToUpd_LHOF;
-    double sizePenaltyFactor;    
+    double sizePenaltyWeight;
     double energyLossWeight;
     double forceLossWeight;
     std::filesystem::path outputDirectory;
@@ -153,7 +153,7 @@ private:
     };
     
     // fitness function
-    std::function<double(
+    std::function<FitnessResult(
         const Tree& tree_W,
         const Tree& tree_Mo,
         double cutoffIn,
@@ -162,7 +162,7 @@ private:
         std::optional<int> dataSample,
         std::mt19937& rng,
         int rank,
-        double sizePenaltyFactor,
+        double sizePenaltyWeight,
         double energyLossWeight,
         double forceLossWeight,
         const double energyVariance,
@@ -357,6 +357,9 @@ Individual GeneticProgram::DeserializeGlobalEntry(const GlobalHOF::SerializedEnt
 {
     Individual individual;
     individual.fitness = entry.fitness;
+    individual.energyLoss = entry.energyLoss;
+    individual.forceLoss = entry.forceLoss;
+    individual.sizePenalty = entry.sizePenalty;
     individual.evaluated = true;
 
     const auto deserializeTree = [this](const std::string& serializedTree)
@@ -578,7 +581,7 @@ void GeneticProgram::EvaluateIndividual(Individual& individual)
     if (HasNestedSum(individual))
         throw std::runtime_error("Individual contains nested Sum primitives.");
 
-    individual.fitness = fitnessFunction(
+    const FitnessResult result = fitnessFunction(
         individual.tree_W,
         individual.tree_Mo,
         cutoffIn,
@@ -587,12 +590,16 @@ void GeneticProgram::EvaluateIndividual(Individual& individual)
         NdataSample,
         rng,
         rank,
-        sizePenaltyFactor,
+        sizePenaltyWeight,
         energyLossWeight,
         forceLossWeight,
         variances.energyVariance,
         variances.forceVariance
     );
+    individual.fitness = result.fitness;
+    individual.energyLoss = result.energyLoss;
+    individual.forceLoss = result.forceLoss;
+    individual.sizePenalty = result.sizePenalty;
     individual.evaluated = true;
 }
 
@@ -965,6 +972,12 @@ void GeneticProgram::WriteLocalHOF(const std::filesystem::path& outputDir) const
         hofFile << "==== Individual: " << writtenCount + 1 << " ===="
             << "\n== Fitness : "
             << indiv.fitness
+            << "\n== Energy loss : "
+            << indiv.energyLoss
+            << "\n== Force loss : "
+            << indiv.forceLoss
+            << "\n== Size penalty : "
+            << indiv.sizePenalty
             << "\n";
 
         hofFile << "== Tree_W (Size: " << indiv.tree_W.Size() << ")\n"
@@ -997,6 +1010,9 @@ void GeneticProgram::performMigration()
             population[static_cast<size_t>(individualIndices[static_cast<size_t>(i)])];
         auto& entry = outgoingEntries[static_cast<size_t>(i)];
         entry.fitness = individual.fitness;
+        entry.energyLoss = individual.energyLoss;
+        entry.forceLoss = individual.forceLoss;
+        entry.sizePenalty = individual.sizePenalty;
         entry.tree_W = individual.tree_W.convertToStr();
         entry.tree_Mo = individual.tree_Mo.convertToStr();
         entry.size_W = individual.tree_W.Size();

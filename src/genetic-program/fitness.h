@@ -11,13 +11,14 @@
 #include <vector>
 
 #include "treeClass.h"
+#include "individual.h"
 #include "POSCARdata.h"
 #include "xyz-parser.h"
 
 // #include <omp.h>   (for OpenMP functions)
 
 // -----------------------------------------------
-double fitnessFun_2elements(
+FitnessResult fitnessFun_2elements(
 	const Tree& tree_W,
 	const Tree& tree_Mo,
 	double cutoffIn,
@@ -26,7 +27,7 @@ double fitnessFun_2elements(
 	std::optional<int> dataSample,
 	std::mt19937& rng,
 	int rank,
-	double sizePenaltyFactor,
+	double sizePenaltyWeight,
 	double energyLossWeight,
 	double forceLossWeight,
 	const double energyVariance,
@@ -175,7 +176,7 @@ double fitnessFun_2elements(
 	// calc size penalty
 	const int totalSize = tree_W.Size() + tree_Mo.Size();
 	// each island has different size penalty	
-	double sizePenalty = totalSize * sizePenaltyFactor * (rank + 1);
+	double sizePenalty = totalSize * sizePenaltyWeight * (rank + 1);
 	
 	// Final loss = w_e * L_e / Var(energy) + w_f * L_f / Var(force) + SizePenalty
 	const double weightedNormalized_EnergyLoss =
@@ -183,16 +184,14 @@ double fitnessFun_2elements(
 	const double weightedNormalized_ForceLoss =
 		forceLossWeight * (forceLossTotal / forceVariance);
 
-	std::cout << "========================\n"
-		<< "Rank: " << rank
-		<< ", Energy Loss: " << weightedNormalized_EnergyLoss
-		<< ", Force Loss: " << weightedNormalized_ForceLoss
-		<< ", Size Penalty: " << sizePenalty
-		<< std::endl;
-
 	double fitnessTotal =
 		(weightedNormalized_EnergyLoss + weightedNormalized_ForceLoss) 
 		+ sizePenalty;
 
-	return fitnessTotal;
+	return {
+		fitnessTotal,
+		weightedNormalized_EnergyLoss,
+		weightedNormalized_ForceLoss,
+		sizePenalty
+	};
 }

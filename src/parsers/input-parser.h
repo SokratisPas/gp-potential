@@ -28,7 +28,7 @@ struct GPConfig {
     int NgensToMigration = 20;
     int Nmigrants = 2;
     int NgensToUpd_LHOF = 20;
-    double sizePenaltyFactor = 0.025;
+    double sizePenaltyWeight = 0.025;
     double energyLossWeight = 0.5;
     double forceLossWeight = 0.5;
     std::string dataPath = "src/data/W-Mo/trainset.xyz";
@@ -134,7 +134,7 @@ GPConfig loadConfig(const std::filesystem::path& configPath)
     config.NgensToMigration = parseInt(values, "ngens_to_migration");
     config.Nmigrants = parseInt(values, "n_migrants");
     config.NgensToUpd_LHOF = parseInt(values, "NgensToUpd_LHOF");
-    config.sizePenaltyFactor = parseDouble(values, "sizePenaltyFactor");
+    config.sizePenaltyWeight = parseDouble(values, "sizePenaltyWeight");
     if (values.count("energyLossWeight") != 0)
         config.energyLossWeight = parseDouble(values, "energyLossWeight");
     if (values.count("forceLossWeight") != 0)

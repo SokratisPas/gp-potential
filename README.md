@@ -72,6 +72,8 @@ The solver parameters are defined in [input.txt](input.txt). The settings includ
 | --- | --- |
 | pop_size | population size of each island |
 | gens | number of generations each population evolves |
+| energyLossWeight | weight of the energy loss |
+| forceLossWeight | weight of the force loss |
 | initial_ind_max_depth | initial depth of each individual (same for every island) |
 | tournament_size | size of tournament selection |
 | tournSelProbability | probability of selecting each individual in tournament selection |
@@ -87,8 +89,6 @@ The solver parameters are defined in [input.txt](input.txt). The settings includ
 | ngens_to_migration | number of generations to perform migration |
 | n_migrants | number of individuals each island sends to the next island during migration |
 | NgensToUpd_LHOF | number of generations between local HoF file updates |
-| energyLossWeight | weight of the energy loss |
-| forceLossWeight | weight of the force loss |
 | data_path |  data path |
 | output_dir | output directory (already included) |
 

@@ -20,6 +20,9 @@ public:
     struct SerializedEntry
     {
         double fitness = std::numeric_limits<double>::infinity();
+        double energyLoss = std::numeric_limits<double>::infinity();
+        double forceLoss = std::numeric_limits<double>::infinity();
+        double sizePenalty = std::numeric_limits<double>::infinity();
         int size_W = 0;
         int size_Mo = 0;
         int depth_W = 0;
@@ -56,7 +59,7 @@ std::string GlobalHOF::SerializeEntry(const SerializedEntry& entry)
 {
     std::string buffer;
     buffer.reserve(
-        sizeof(double) + 4 * sizeof(int) + 2 * sizeof(uint32_t) +
+        4 * sizeof(double) + 4 * sizeof(int) + 2 * sizeof(uint32_t) +
         entry.tree_W.size() + entry.tree_Mo.size()
     );
 
@@ -67,6 +70,9 @@ std::string GlobalHOF::SerializeEntry(const SerializedEntry& entry)
     };
 
     appendValue(entry.fitness);
+    appendValue(entry.energyLoss);
+    appendValue(entry.forceLoss);
+    appendValue(entry.sizePenalty);
     appendValue(entry.size_W);
     appendValue(entry.size_Mo);
     appendValue(entry.depth_W);
@@ -127,6 +133,9 @@ std::vector<GlobalHOF::SerializedEntry> GlobalHOF::DeserializeLocalEntries(const
         };
 
         readValue(entry.fitness);
+        readValue(entry.energyLoss);
+        readValue(entry.forceLoss);
+        readValue(entry.sizePenalty);
         readValue(entry.size_W);
         readValue(entry.size_Mo);
         readValue(entry.depth_W);
@@ -171,6 +180,9 @@ void GlobalHOF::GatherLocalHOF(
         {
             const auto& ind = localHof[static_cast<size_t>(i)];
             localEntries[static_cast<size_t>(i)].fitness = ind.fitness; // save fitness
+            localEntries[static_cast<size_t>(i)].energyLoss = ind.energyLoss;
+            localEntries[static_cast<size_t>(i)].forceLoss = ind.forceLoss;
+            localEntries[static_cast<size_t>(i)].sizePenalty = ind.sizePenalty;
 
             auto& entry = localEntries[static_cast<size_t>(i)];
             entry.tree_W = ind.tree_W.convertToStr();
@@ -332,6 +344,9 @@ void GlobalHOF::writeGlobalHOF(int rank, const std::filesystem::path& outputDir)
     {
         hofFileGlobal << "=========== " << cntr << " ===========\n"
             << "== Fitness : " << entry.fitness << "\n"
+            << "== Energy loss : " << entry.energyLoss << "\n"
+            << "== Force loss : " << entry.forceLoss << "\n"
+            << "== Size penalty : " << entry.sizePenalty << "\n"
             << "== W Potential (Size : " << entry.size_W << ", Depth : " << entry.depth_W << ")" << "\n"
             << entry.tree_W << "\n"
             << "== Mo Potential (Size : " << entry.size_Mo << ", Depth : " << entry.depth_Mo << ")" << "\n"
