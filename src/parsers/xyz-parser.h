@@ -53,6 +53,20 @@ public:
     {
         double energyVariance;
         double forceVariance;
+
+        /*
+        ==== Notes on variances ====
+
+        -Var(E) = Sum{ Esnap/Natoms - Mean(Esnap_target/Natoms)^2 } / Nsnap
+        
+        -Var(F) = Sum{ Sum_atoms{Sum_xyz{[Fi - Mean(F_target)]^2}} } / 3*Natom*Nsnap
+        
+        - The total number of forces is : 3*Natoms*Nsnap
+        - Mean(F_target) = Sum{Sum_atoms{Sum_xyz{Fi}}} / 3*Natom*Nsnap
+
+        - This includes the 1-atom snapshots 
+          but we will use the reduced dataset so its ok
+        */
     };
 
     explicit XYZParser(double cutoffOut)
