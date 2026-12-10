@@ -7,7 +7,7 @@
 pop_size = 20
 
 #generations
-gens = 20
+gens = 50
 
 #energy weight
 energyLossWeight = 0.2
@@ -16,7 +16,7 @@ energyLossWeight = 0.2
 forceLossWeight = 1.0
 
 #Size penalty weight (each island has different penalty)
-sizePenaltyWeight = 0.1
+sizePenaltyWeight = 0.01
 
 #initial depth of trees
 initial_ind_max_depth = 5
@@ -35,10 +35,10 @@ const_min = -10.0
 const_max = 10.0
 
 #number of snapshots to evaluate fitness, or ALL 
-ndata_sample = 100
+ndata_sample = 40
 
 #number of final .xyz snapshots to use, or ALL 
-last_n_data = 100
+last_n_data = 40
 
 #cutoff radius out (Angstrom)
 cutoffOut = 5.5

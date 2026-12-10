@@ -197,7 +197,7 @@ private:
     void ReplaceInd(const Individual& newInd, int index);
     void SortPopulation();
     bool IsWithinMaxDepth(const Individual& individual) const;
-    void WriteLocalHOF(const std::filesystem::path& outputDir) const;
+    void WriteLocalHOF(const std::filesystem::path& outputDir, int generation) const;
     Individual DeserializeGlobalEntry(const GlobalHOF::SerializedEntry& entry) const;
     std::shared_ptr<Node> ParseTreeExpression(
         const std::string& expression,
@@ -934,18 +934,21 @@ void GeneticProgram::SortPopulation()
 }
 
 // ================================
-void GeneticProgram::WriteLocalHOF(const std::filesystem::path& outputDir) const
+void GeneticProgram::WriteLocalHOF(
+    const std::filesystem::path& outputDir,
+    int generation
+) const
 {
     const std::filesystem::path hofFilePath =
         outputDir / ("local_hof_" + std::to_string(rank) + ".txt");
-    std::ofstream hofFile(hofFilePath);
+    std::ofstream hofFile(hofFilePath, std::ios::app);
     if (!hofFile)
     {
         throw std::runtime_error("Failed to open output file: " + hofFilePath.string());
     }
 
-    hofFile << "=======================================\n"
-        << "Local HOF | rank: " << rank << "\n"
+    hofFile << "\n=======================================\n"
+        << "Local HOF | rank: " << rank << " | Generation: " << generation << "\n"
         << "=======================================\n";
 
     constexpr size_t maxIndividualsToWrite = 10;
@@ -1153,46 +1156,46 @@ void GeneticProgram::write_gp_statistics(
 // ================================
 void GeneticProgram::Run()
 {
-    if (populationSize <= 0)
-    {
+    if (populationSize <= 0)    
         throw std::invalid_argument("populationSize must be greater than zero");
-    }
-
+    
     if (Nmigrants <= 0 || Nmigrants > populationSize)
-    {
         throw std::invalid_argument("Nmigrants must be between 1 and populationSize");
-    }
 
     if (NgensToMigration <= 0)
-    {
         throw std::invalid_argument("NgensToMigration must be greater than zero");
-    }
 
     if (NgensToUpd_LHOF <= 0)
-    {
         throw std::invalid_argument("NgensToUpd_LHOF must be greater than zero");
-    }
 
     if (initialIndMaxDepth <= 0)
-    {
         throw std::invalid_argument("initialIndMaxDepth must be greater than zero");
-    }
-
+    
     if (tournamentSize <= 0)
-    {
         throw std::invalid_argument("tournamentSize must be greater than zero");
-    }
 
     if (!std::isfinite(tournSelProbability) ||
         tournSelProbability < 0.0 || tournSelProbability > 1.0)
-    {
         throw std::invalid_argument("tournSelProbability must be between 0 and 1");
-    }
 
     // create output dir (configured output dir / processID/)
     const std::filesystem::path outputDir = std::filesystem::absolute(outputDirectory) / std::to_string(rank);
     std::filesystem::create_directories(outputDir);
 
+    // --------------------------
+    // initialize local HOF
+    const std::filesystem::path localHofFilePath =
+        outputDir / ("local_hof_" + std::to_string(rank) + ".txt");
+    std::ofstream localHofFile(localHofFilePath);
+    if (!localHofFile)
+    {
+        throw std::runtime_error("Failed to open output file: " + localHofFilePath.string());
+    }
+    localHofFile << "=======================================\n"
+        << "Local HOF | rank: " << rank;
+    localHofFile.close();
+
+    // --------------------------
     // create stats file (local_statistics_processID.txt)
     const std::filesystem::path statsFilePath = 
         outputDir / ("local_statistics_" + std::to_string(rank) + ".txt");     
@@ -1303,14 +1306,14 @@ void GeneticProgram::Run()
         // Update the local HOF 
         if ((generation + 1) % NgensToUpd_LHOF == 0)
         {
-            WriteLocalHOF(outputDir);
+            WriteLocalHOF(outputDir, generation + 1);
         }
     }
 
     // Take a final snapshot of local HOF in case of weird number of gens
     if (generations % NgensToUpd_LHOF != 0)
     {
-        WriteLocalHOF(outputDir);
+        WriteLocalHOF(outputDir, generations);
     }
 
 }
