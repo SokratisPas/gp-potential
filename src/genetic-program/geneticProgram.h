@@ -1287,6 +1287,7 @@ void GeneticProgram::Run()
 
         // --------------------------
         // send best individuals to global hof every NgensToSendInds
+        // also update globalHOF
         // also always send the final generation 
         if (globalHof != nullptr &&
             (generation == generations - 1 || generation % NgensToSendInds == 0))

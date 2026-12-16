@@ -1,6 +1,6 @@
 build/
-output/*
-!output/.gitkeep
+runs/*/output/*
+!runs/*/output/.gitkeep
 .vscode/
 *.o
 *.out

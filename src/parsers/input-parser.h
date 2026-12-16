@@ -116,6 +116,8 @@ GPConfig loadConfig(const std::filesystem::path& configPath)
 {
     const auto values = parseConfigFile(configPath);
     GPConfig config;
+    const std::filesystem::path configDirectory =
+        std::filesystem::absolute(configPath).parent_path();
 
     config.popSize = parseInt(values, "pop_size");
     config.gens = parseInt(values, "gens");
@@ -139,7 +141,10 @@ GPConfig loadConfig(const std::filesystem::path& configPath)
         config.energyLossWeight = parseDouble(values, "energyLossWeight");
     if (values.count("forceLossWeight") != 0)
         config.forceLossWeight = parseDouble(values, "forceLossWeight");
-    config.dataPath = requireValue(values, "data_path");
+    std::filesystem::path dataPath = requireValue(values, "data_path");
+    if (dataPath.is_relative())
+        dataPath = configDirectory / dataPath;
+    config.dataPath = dataPath.lexically_normal().string();
 
     if (!std::isfinite(config.energyLossWeight) || config.energyLossWeight < 0.0)
         throw std::runtime_error("energyLossWeight must be finite and nonnegative.");
@@ -157,7 +162,12 @@ GPConfig loadConfig(const std::filesystem::path& configPath)
     }
 
     if (values.count("output_dir") != 0)
+    {
         config.outputDir = values.at("output_dir");
+        if (config.outputDir.is_relative())
+            config.outputDir = configDirectory / config.outputDir;
+        config.outputDir = config.outputDir.lexically_normal();
+    }
 
     return config;
 }
@@ -166,6 +176,6 @@ void printUsage(const char* programName)
 {
     std::cout << "Usage: " << programName << " [--input path] \n"
         << "Defaults:\n"
-        << "  --input /input.txt\n"
-        << "Email:spastelas@gmail.com\n";
+        << "  --input runs/example-run/input.txt\n"
+        << "For questions, please contact spastelas@gmail.com.\n";
 }

@@ -15,17 +15,6 @@ The implementation combines:
 - Hall of Fame tracking for the best performing individuals.
 - Training data parsed from extented xyz files.
 
-## Methodology
-
-The workflow is organized as follows:
-
-1. Parse atomic configurations and reference energies from input data.
-2. Construct a neighbor list for each atom on each snapshot.
-3. Evaluate a population of candidate symbolic expressions against the target energy.
-4. Apply evolutionary operators such as crossover and mutation to improve candidate trees.
-5. Use migration between parallel islands and retain best individuals in a Hall of Fame.
-6. Record final results in the output directory for analysis and comparison.
-
 ## Requirements
 
 The project requires the following tools and libraries:
@@ -50,23 +39,24 @@ cmake -S . -B build
 cmake --build build
 ```
 
-## Execution
+## Run
 
-Run the executable from /build with MPI and OpenMP using the input file:
+Go to `runs/` directory, make a new directory for your run.
+Add to your directory an `output/` directory and an `input.txt` like the `example-run/`.
+
+Run the executable from the project root with MPI and OpenMP:
 
 ```bash
-OMP_NUM_THREADS=YOUR_N_THREADS mpirun -np YOUR_N_PROCESSES ./build/gp-potential --input input.txt
+OMP_NUM_THREADS=YOUR_N_THREADS mpirun -np YOUR_N_PROCESSES ./build/gp-potential --input runs/example-run/input.txt
 ```
 
-Use the help flag to inspect available command-line options:
+Use the help flag to see any available command-line options:
 
 ```bash
 ./build/gp-potential --help
 ```
 
-## Configuration
-
-The solver parameters are defined in [input.txt](input.txt). The settings include:
+## Input configuration
 
 | Parameter | Description |
 | --- | --- |
@@ -74,7 +64,7 @@ The solver parameters are defined in [input.txt](input.txt). The settings includ
 | gens | number of generations each population evolves |
 | energyLossWeight | weight of the energy loss |
 | forceLossWeight | weight of the force loss |
-| initial_ind_max_depth | initial depth of each individual (same for every island) |
+| initial_ind_max_depth | initial depth of each individual |
 | tournament_size | size of tournament selection |
 | tournSelProbability | probability of selecting each individual in tournament selection |
 | mutation_prob | probability for mutation (crossover probability = 1 - mutation probability) |
@@ -89,8 +79,8 @@ The solver parameters are defined in [input.txt](input.txt). The settings includ
 | ngens_to_migration | number of generations to perform migration |
 | n_migrants | number of individuals each island sends to the next island during migration |
 | NgensToUpd_LHOF | generations to add the current best unique individuals to local HOF |
-| data_path |  data path |
-| output_dir | output directory (already included) |
+| data_path | path to the training data |
+| output_dir | output directory |
 
 ## References
 This approach is inspired from :

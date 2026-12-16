@@ -7,16 +7,16 @@
 pop_size = 20
 
 #generations
-gens = 50
+gens = 10
 
 #energy weight
 energyLossWeight = 0.2
 
 #force weight 
-forceLossWeight = 1.0
+forceLossWeight = 0.6
 
 #Size penalty weight (each island has different penalty)
-sizePenaltyWeight = 0.01
+sizePenaltyWeight = 0.0005
 
 #initial depth of trees
 initial_ind_max_depth = 5
@@ -35,10 +35,10 @@ const_min = -10.0
 const_max = 10.0
 
 #number of snapshots to evaluate fitness, or ALL 
-ndata_sample = 40
+ndata_sample = 100
 
 #number of final .xyz snapshots to use, or ALL 
-last_n_data = 40
+last_n_data = 100
 
 #cutoff radius out (Angstrom)
 cutoffOut = 5.5
@@ -47,22 +47,22 @@ cutoffOut = 5.5
 cutoffIn = 4.5
 
 #Number of individuals each island sends to globalHoF
-n_local_inds = 2
+n_local_inds = 3
 
 #Generations to send individuals to globalHoF (and update it)
-ngens_to_send_inds = 10
+ngens_to_send_inds = 5
 
 #Generations to perform migration
-ngens_to_migration = 10
+ngens_to_migration = 5
 
 #Number of randomly selected individuals exchanged during migration
 n_migrants = 2
 
 #Generations to update local HoF
-NgensToUpd_LHOF = 10
+NgensToUpd_LHOF = 5
 
 #data path
-data_path = src/data/W-Mo/trainset_reduced.xyz
+data_path = ../../src/data/W-Mo/trainset_reduced.xyz
 
-#ouput directory in gp-potential/output
+#ouput directory in gp-potential/runs/example-run/output
 output_dir = output

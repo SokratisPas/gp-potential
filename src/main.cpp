@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
 {
     // --------------------------------------
     // Input handling
-    std::filesystem::path configPath = "input.txt"; // default: gp-potential/input.txt
+    std::filesystem::path configPath = "runs/example-run/input.txt"; 
 
     for (int i = 1; i < argc; ++i)
     {
